@@ -1,5 +1,5 @@
 require("dotenv").config();
-const { TARGETCHAT, LINK } = process.env;
+const { TARGETCHAT } = process.env;
 const { Telegraf, Markup, Scenes } = require("telegraf");
 const { PrismaClient } = require("@prisma/client");
 const prisma = new PrismaClient();
@@ -74,11 +74,10 @@ module.exports = new Scenes.WizardScene(
       {
         parse_mode: "HTML",
         ...Markup.inlineKeyboard([
-          [Markup.button.url("Добавить платеж", LINK + ctx.session.id)],
           [
             Markup.button.callback(
               "Подтвердить",
-              `${ctx.from.id}_${ctx.session.amount}_${uid}`
+              `${ctx.from.id}_${ctx.session.amount}_${uid}_${ctx.session.id}`
             ),
             Markup.button.callback(
               "Отклонить",

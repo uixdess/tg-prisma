@@ -1,9 +1,10 @@
 require("dotenv").config();
 const bot = require("./bot");
 const path = require("path");
-const { TARGETCHAT, STARTID } = process.env;
+const { TARGETCHAT, STARTID, LOGIN, PASS, LINK } = process.env;
 const { PrismaClient } = require("@prisma/client");
 const prisma = new PrismaClient();
+const puppeteer = require("puppeteer");
 const { Scenes, session, Markup } = require("telegraf");
 const infoScene = require("./scenes/infoScene/");
 const sendscene = require("./scenes/sendAll/");
@@ -104,8 +105,8 @@ bot.action("allpending", async (ctx) => {
   await ctx.answerCbQuery();
 });
 
-bot.action(/(.*)_(.*)_(.*)/i, isAdminctx, async (ctx) => {
-  const [full, userid, amount, id] = ctx.match;
+bot.action(/(.*)_(.*)_(.*)_(.*)/i, isAdminctx, async (ctx) => {
+  const [full, userid, amount, id, uid] = ctx.match;
   const { text, entities } = ctx.callbackQuery.message;
   const msgid = ctx.update.callback_query.message.message_id;
   try {
@@ -119,6 +120,16 @@ bot.action(/(.*)_(.*)_(.*)/i, isAdminctx, async (ctx) => {
         status: "accepted",
       },
     });
+    const browser = await puppeteer.launch({ args: ["--no-sandbox"] });
+    const page = await browser.newPage();
+    await page.authenticate({ username: LOGIN, password: PASS });
+    await page.goto(`${LINK}${uid}`);
+    await page.locator('input[name="sumpay"]').fill(`${amount}`);
+    await page.locator('input[type="radio"]:first-child').click();
+    await page.locator('input[type="submit"]').click();
+    setTimeout(async () => {
+      await browser.close();
+    }, 2000);
     await ctx.telegram.sendMessage(
       `${userid}`,
       `Ваш баланс был пополнен на ${amount} рублей.`
