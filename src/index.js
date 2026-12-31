@@ -345,16 +345,40 @@ bot.hears("История пополнений", async (ctx) => {
   }
 });
 
-bot
-  .launch()
-  .then(
-    bot.telegram.sendMessage(
+const LAUNCH_RETRY_DELAY_MS = 10_000;
+
+async function startBot() {
+  for (;;) {
+    try {
+      await bot.launch();
+      break;
+    } catch (e) {
+      console.error(
+        `Не удалось запустить бота (${e.message}). Повтор через ${
+          LAUNCH_RETRY_DELAY_MS / 1000
+        }с.`
+      );
+      await new Promise((resolve) => setTimeout(resolve, LAUNCH_RETRY_DELAY_MS));
+    }
+  }
+
+  console.log("bot started");
+
+  if (!STARTID) {
+    return;
+  }
+
+  try {
+    await bot.telegram.sendMessage(
       `${STARTID}`,
       `Бот был запущен ${new Date().toLocaleDateString()} в ${new Date().toLocaleTimeString()}`
-    )
-  )
-  .then(console.log("bot started"))
-  .catch((e) => console.error(e));
+    );
+  } catch (e) {
+    console.error("Не удалось отправить стартовое уведомление:", e.message);
+  }
+}
+
+startBot();
 
 // Enable graceful stop
 process.once("SIGINT", () => bot.stop("SIGINT"));
