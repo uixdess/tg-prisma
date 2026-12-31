@@ -345,6 +345,10 @@ bot.hears("История пополнений", async (ctx) => {
   }
 });
 
+bot.catch((e, ctx) => {
+  console.error(`Ошибка при обработке ${ctx.updateType}:`, e);
+});
+
 const LAUNCH_RETRY_DELAY_MS = 10_000;
 
 async function startBot() {
