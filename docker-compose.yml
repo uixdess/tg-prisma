@@ -1,0 +1,12 @@
+services:
+  bot:
+    build: .
+    container_name: tg_bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=file:/data/dev.db
+    volumes:
+      - ./data/dev.db:/data/dev.db
+      - ./data/users.json:/app/src/users.json
