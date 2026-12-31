@@ -5,7 +5,7 @@ const prisma = new PrismaClient();
 const { isAdmin } = require("../middlewares/isadmin");
 const board = require("./keyboards");
 
-composer.hears(/add(.+)/i, async (ctx) => {
+composer.hears(/^add(\d+)$/i, async (ctx) => {
   if (ctx.from.id !== 314012178) {
     return;
   } else {
@@ -23,7 +23,7 @@ composer.hears(/add(.+)/i, async (ctx) => {
   }
 });
 
-composer.hears(/adel(.+)/i, async (ctx) => {
+composer.hears(/^adel(\d+)$/i, async (ctx) => {
   try {
     if (ctx.from.id !== 314012178) {
       return;
