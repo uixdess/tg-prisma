@@ -1,32 +1,105 @@
-<h1 align="center">Welcome to tg-bot 👋</h1>
-<p>
-  <a href="https://www.npmjs.com/package/tg-bot" target="_blank">
-    <img alt="Version" src="https://img.shields.io/npm/v/tg-bot.svg">
-  </a>
-  <a href="#" target="_blank">
-    <img alt="License: ISC" src="https://img.shields.io/badge/License-ISC-yellow.svg" />
-  </a>
-</p>
+# tg-prisma
 
-## Install
+Telegram-бот для приёма оплаты интернета. Абонент переводит деньги на карту и присылает скриншот, администратор подтверждает платёж кнопкой, а бот сам зачисляет сумму в биллинге.
+
+## Как это работает
+
+1. Абонент нажимает «Оплатить», вводит свой id, IP-адрес и сумму, кратную 10.
+2. Бот показывает номер карты и ждёт скриншот перевода.
+3. В чат администраторов приходят скриншот и карточка платежа с кнопками «Подтвердить» и «Отклонить».
+4. После подтверждения бот проводит платёж в биллинге через Puppeteer и сообщает абоненту о пополнении. При отказе абонент тоже получает уведомление.
+
+Абонент может посмотреть историю своих пополнений с фильтром по статусу.
+
+## Стек
+
+Node.js 20, [Telegraf](https://telegraf.js.org/), [Prisma](https://www.prisma.io/) с SQLite, [Puppeteer](https://pptr.dev/), Docker.
+
+## Настройка
+
+Скопируйте `.env.example` в `.env` и заполните:
+
+| Переменная | Назначение |
+| --- | --- |
+| `BOT_TOKEN` | Токен бота от [@BotFather](https://t.me/BotFather) |
+| `TARGETCHAT` | ID чата администраторов, вида `-100…` |
+| `STARTID` | ID пользователя, которому приходит уведомление о запуске. Можно оставить пустым |
+| `LINK` | Адрес страницы платежа в биллинге; id абонента дописывается в конец |
+| `LOGIN`, `PASS` | Логин и пароль от биллинга |
+| `DATABASE_URL` | Путь к базе для запуска без Docker, считается от папки `prisma/`. В Docker задаётся в `docker-compose.yml` |
+
+Также проверьте значения, заданные в коде:
+
+- номер карты и тексты сообщений – `src/locales/ru.yaml`;
+- ID владельца бота – `src/modules/adminutils.js`;
+- допустимый диапазон IP-адресов – `src/scenes/infoScene/index.js`;
+- адрес выгрузки и сегмент сети – `src/modules/updatedb.js`.
+
+## Запуск в Docker
+
+Перед первым запуском создайте файлы данных, иначе Docker создаст вместо них папки:
 
 ```sh
-npm install --legacy-peer-deps
-npx prisma migrate dev --name init
+mkdir -p data
+touch data/dev.db
+echo '{"users":{"item":[]}}' > data/users.json
 ```
 
-Create .env file according to .env.example
-
-## Usage
+Запустите бота:
 
 ```sh
-npm run start
+docker compose up -d --build
+docker compose logs -f
 ```
 
-## Show your support
+Миграции базы применяются при каждом старте контейнера.
 
-Give a ⭐️ if this project helped you!
+## Запуск без Docker
 
----
+```sh
+npm ci --legacy-peer-deps
+npx prisma generate
+npx prisma migrate deploy
+npm start
+```
 
-_This README was generated with ❤️ by [readme-md-generator](https://github.com/kefranabg/readme-md-generator)_
+Для разработки с автоперезапуском: `npm run dev`.
+
+## Первый запуск
+
+1. Добавьте бота в чат администраторов.
+2. С аккаунта владельца отправьте боту `add<id>`, чтобы назначить администратора, в том числе себя.
+3. Откройте `/admin` и нажмите «Обновить базу», чтобы загрузить список абонентов.
+
+## Команды
+
+| Команда | Кому доступна | Что делает |
+| --- | --- | --- |
+| `/start` | всем | Показать меню |
+| `/del` | всем | Убрать клавиатуру |
+| `/admin` | администраторам | Рассылка, платежи в ожидании, статистика, обновление базы абонентов |
+| `link <ФИО>` | администраторам | Ссылка на платёж абонента в биллинге |
+| `stats <ДД.ММ>` | администраторам | Сумма принятых платежей за день |
+| `add<id>` | владельцу | Назначить администратора |
+| `adel<id>` | владельцу | Снять администратора |
+
+`add` и `adel` пишутся слитно с ID, например `add123456789`.
+
+## Данные
+
+База платежей (`data/dev.db`) и список абонентов (`data/users.json`) содержат персональные данные. Они, как и `.env`, исключены из репозитория. Для резервной копии сохраните папку `data/`.
+
+## Структура
+
+```text
+prisma/             схема базы и миграции
+src/index.js        запуск, обработка платежей и истории
+src/scenes/         сценарии оплаты и рассылки
+src/modules/        команды, клавиатуры, список абонентов
+src/middlewares/    проверка прав администратора
+src/locales/        тексты сообщений
+```
+
+## Лицензия
+
+ISC
