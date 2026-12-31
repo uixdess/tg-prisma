@@ -1,5 +1,5 @@
-const { Composer } = require("telegraf");
-const { isAdmin } = require("../middlewares/isadmin");
+const { Composer, Markup } = require("telegraf");
+const { isAdmin, isAdminctx } = require("../middlewares/isadmin");
 const { PrismaClient } = require("@prisma/client");
 const prisma = new PrismaClient();
 const composer = new Composer();
@@ -53,6 +53,96 @@ composer.hears(/^stats(.+)/i, isAdmin, async (ctx) => {
     await ctx.reply(`${amount}`);
   } catch (e) {
     console.log(e);
+  }
+});
+
+const MONTHS = [
+  "Январь",
+  "Февраль",
+  "Март",
+  "Апрель",
+  "Май",
+  "Июнь",
+  "Июль",
+  "Август",
+  "Сентябрь",
+  "Октябрь",
+  "Ноябрь",
+  "Декабрь",
+];
+
+const formatRow = (name, { amount, count }) =>
+  `${name}: ${amount.toLocaleString("ru-RU")} руб. (платежей: ${count})`;
+
+// Map: год -> 12 месяцев с суммой и числом принятых платежей
+async function getMonthlyStats() {
+  const accepted = await prisma.user.findMany({
+    where: { status: "accepted" },
+  });
+  const years = new Map();
+  for (const payment of accepted) {
+    const date = new Date(getCreatedAt(payment) + MSK_OFFSET_MS);
+    const year = date.getUTCFullYear();
+    if (!years.has(year)) {
+      years.set(
+        year,
+        MONTHS.map(() => ({ amount: 0, count: 0 }))
+      );
+    }
+    const month = years.get(year)[date.getUTCMonth()];
+    month.amount += Number(payment.amount);
+    month.count += 1;
+  }
+  return years;
+}
+
+// "months" открывает последний год, "months:2025" переключает на указанный
+composer.action(/^months(?::(\d{4}))?$/, isAdminctx, async (ctx) => {
+  await ctx.answerCbQuery();
+  const stats = await getMonthlyStats();
+  const years = [...stats.keys()].sort((a, b) => a - b);
+  if (!years.length) {
+    await ctx.reply("Принятых платежей пока нет");
+    return;
+  }
+
+  const requested = Number(ctx.match[1]);
+  const year = stats.has(requested) ? requested : years[years.length - 1];
+  const months = stats.get(year);
+  const total = months.reduce(
+    (sum, month) => ({
+      amount: sum.amount + month.amount,
+      count: sum.count + month.count,
+    }),
+    { amount: 0, count: 0 }
+  );
+  const rows = months
+    .map((month, i) => (month.count ? formatRow(MONTHS[i], month) : null))
+    .filter(Boolean);
+  const text = [
+    `Принятые платежи за ${year} год`,
+    "",
+    ...rows,
+    "",
+    formatRow("Итого", total),
+  ].join("\n");
+
+  const index = years.indexOf(year);
+  const buttons = [];
+  if (index > 0) {
+    const prev = years[index - 1];
+    buttons.push(Markup.button.callback(`← ${prev}`, `months:${prev}`));
+  }
+  if (index < years.length - 1) {
+    const next = years[index + 1];
+    buttons.push(Markup.button.callback(`${next} →`, `months:${next}`));
+  }
+  const keyboard = Markup.inlineKeyboard([buttons]);
+
+  if (ctx.match[1]) {
+    await ctx.editMessageText(text, keyboard);
+  } else {
+    await ctx.reply(text, keyboard);
   }
 });
 
