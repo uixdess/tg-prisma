@@ -31,10 +31,10 @@ thanks: >
   Спасибо, после проверки ваш баланс будет пополнен
 
 forcheck: |
-  <a href="tg://user?id=${ctx.from.id}">${ctx.from.first_name || ctx.from.id}</a> произвел оплату
-  ФИО: <pre>${ctx.session.name}</pre>
-  IP: ${ctx.session.ip}
-  Сумма пополнения: ${ctx.session.amount}
+  <a href="tg://user?id=${userId}">${firstName}</a> произвел оплату
+  ФИО: <pre>${fullName}</pre>
+  IP: ${ip}
+  Сумма пополнения: ${amount}
 
 filterchoose: >
   Выберите желаемый фильтр для истории пополнений

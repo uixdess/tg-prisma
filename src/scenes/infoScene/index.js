@@ -6,6 +6,7 @@ const prisma = new PrismaClient();
 const { setState } = require("../../modules/state");
 const board = require("../../modules/keyboards");
 const { getUsers } = require("../../modules/userlist");
+const { escapeHtml } = require("../../modules/escapehtml");
 
 module.exports = new Scenes.WizardScene(
   "infoScene",
@@ -71,7 +72,13 @@ module.exports = new Scenes.WizardScene(
     const uid = Date.now() + Number(ctx.from.id);
     const msg = await ctx.telegram.sendMessage(
       TARGETCHAT,
-      ctx.i18n.t("forcheck", { ctx }),
+      ctx.i18n.t("forcheck", {
+        userId: ctx.from.id,
+        firstName: escapeHtml(ctx.from.first_name || ctx.from.id),
+        fullName: escapeHtml(ctx.session.name),
+        ip: escapeHtml(ctx.session.ip),
+        amount: escapeHtml(ctx.session.amount),
+      }),
       {
         parse_mode: "HTML",
         ...Markup.inlineKeyboard([
