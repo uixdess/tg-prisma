@@ -12,6 +12,7 @@ class Keyboard {
       [Markup.button.callback("Массовая рассылка", "sendtoall")],
       [Markup.button.callback("Платежи в ожидании", "allpending")],
       [Markup.button.callback("Статистика", "stats")],
+      [Markup.button.callback("🔄 Обновить базу", "updatedb")],
     ]);
   }
 

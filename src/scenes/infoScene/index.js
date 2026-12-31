@@ -5,7 +5,7 @@ const { PrismaClient } = require("@prisma/client");
 const prisma = new PrismaClient();
 const { setState } = require("../../modules/state");
 const board = require("../../modules/keyboards");
-const users = require("../../users.json").users.item;
+const { getUsers } = require("../../modules/userlist");
 
 module.exports = new Scenes.WizardScene(
   "infoScene",
@@ -17,6 +17,7 @@ module.exports = new Scenes.WizardScene(
   Telegraf.on("text", async (ctx) => {
     uid = ctx.message.text;
     ctx.session.id = uid;
+    const users = getUsers();
     const f = await users.find((id) => id.uid == uid);
     if (f !== undefined) {
       ctx.session.name = f.fullname;

@@ -24,6 +24,7 @@ const limitConfig = {
 };
 const { getState, setState } = require("./modules/state");
 const board = require("./modules/keyboards");
+const { updateUsersDb } = require("./modules/updatedb");
 bot.use(session());
 const stage = new Scenes.Stage([infoScene, sendscene]);
 bot.use(i18n.middleware());
@@ -83,6 +84,17 @@ bot.action("stats", isAdminctx, async (ctx) => {
 bot.action("sendtoall", isAdminctx, async (ctx) => {
   await ctx.answerCbQuery();
   return ctx.scene.enter("sendall");
+});
+
+bot.action("updatedb", isAdminctx, async (ctx) => {
+  await ctx.answerCbQuery("Обновляю базу…");
+
+  try {
+    const count = await updateUsersDb();
+    await ctx.reply(`База обновлена. Абонентов: ${count}`);
+  } catch (e) {
+    await ctx.reply(`Не удалось обновить базу: ${e.message}`);
+  }
 });
 
 bot.action("allpending", async (ctx) => {
