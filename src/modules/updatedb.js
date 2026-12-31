@@ -45,6 +45,11 @@ async function updateUsersDb() {
     items = [items];
   }
 
+  // Например, вместо выгрузки пришла страница входа
+  if (!items.length || !items.every((item) => item?.uid && item?.fullname)) {
+    throw new Error("в выгрузке нет корректного списка абонентов");
+  }
+
   fs.writeFileSync(
     USERS_FILE,
     JSON.stringify({ users: { item: items } }, null, 2)
