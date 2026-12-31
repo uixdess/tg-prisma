@@ -121,17 +121,39 @@ bot.action(/(.*)_(.*)_(.*)_(.*)/i, isAdminctx, async (ctx) => {
   const [full, userid, amount, id, uid] = ctx.match;
   const { text, entities } = ctx.callbackQuery.message;
   const msgid = ctx.update.callback_query.message.message_id;
-  try {
-    await prisma.user.updateMany({
-      where: {
-        userid: userid,
-        amount: amount,
-        id: id,
-      },
-      data: {
-        status: "accepted",
-      },
+
+  const { count } = await prisma.user.updateMany({
+    where: {
+      userid: userid,
+      amount: amount,
+      id: id,
+      status: "pending",
+    },
+    data: {
+      status: "accepted",
+    },
+  });
+
+  if (count === 0) {
+    const current = await prisma.user.findFirst({
+      where: { userid: userid, amount: amount, id: id },
     });
+    const statusText =
+      current?.status === "denied"
+        ? "уже отклонён другим администратором"
+        : "уже подтверждён другим администратором";
+    await ctx.answerCbQuery(`Платёж ${statusText}`).catch(() => {});
+    await ctx.editMessageText(text, { entities }).catch(() => {});
+    return;
+  }
+
+  try {
+    await ctx.answerCbQuery("Подтверждено✅");
+  } catch (e) {
+    console.error("Не удалось ответить на callback:", e.message);
+  }
+
+  try {
     const browser = await puppeteer.launch({ args: ["--no-sandbox"] });
     const page = await browser.newPage();
     await page.authenticate({ username: LOGIN, password: PASS });
@@ -149,7 +171,6 @@ bot.action(/(.*)_(.*)_(.*)_(.*)/i, isAdminctx, async (ctx) => {
     await ctx.reply(`${ctx.from.first_name} подтвердил платеж✅`, {
       reply_to_message_id: msgid,
     });
-    await ctx.answerCbQuery("Подтверждено✅");
     await ctx.editMessageText(text, { entities });
     await prisma.adminstats.update({
       where: {
@@ -170,17 +191,39 @@ bot.action(/(.*)-(.*)-(.*)/i, isAdminctx, async (ctx) => {
   const [full, userid, amount, id] = ctx.match;
   const { text, entities } = ctx.callbackQuery.message;
   const msgid = ctx.update.callback_query.message.message_id;
-  try {
-    await prisma.user.updateMany({
-      where: {
-        userid: userid,
-        amount: amount,
-        id: id,
-      },
-      data: {
-        status: "denied",
-      },
+
+  const { count } = await prisma.user.updateMany({
+    where: {
+      userid: userid,
+      amount: amount,
+      id: id,
+      status: "pending",
+    },
+    data: {
+      status: "denied",
+    },
+  });
+
+  if (count === 0) {
+    const current = await prisma.user.findFirst({
+      where: { userid: userid, amount: amount, id: id },
     });
+    const statusText =
+      current?.status === "accepted"
+        ? "уже подтверждён другим администратором"
+        : "уже отклонён другим администратором";
+    await ctx.answerCbQuery(`Платёж ${statusText}`).catch(() => {});
+    await ctx.editMessageText(text, { entities }).catch(() => {});
+    return;
+  }
+
+  try {
+    await ctx.answerCbQuery("Отклонен❌");
+  } catch (e) {
+    console.error("Не удалось ответить на callback:", e.message);
+  }
+
+  try {
     await ctx.telegram.sendMessage(
       `${userid}`,
       `Отклонено пополнение баланса на ${amount} рублей.`
@@ -188,7 +231,6 @@ bot.action(/(.*)-(.*)-(.*)/i, isAdminctx, async (ctx) => {
     await ctx.reply(`${ctx.from.first_name} отклонил платеж❌`, {
       reply_to_message_id: msgid,
     });
-    await ctx.answerCbQuery("Отклонен❌");
     await ctx.editMessageText(text, { entities });
     await prisma.adminstats.update({
       where: {
