@@ -35,7 +35,6 @@ bot.use(require("./modules/deletekeyboard").middleware());
 bot.use(require("./modules/adminutils").middleware());
 bot.use(require("./modules/link").middleware());
 bot.use(require("./modules/stats").middleware());
-let history = [];
 
 const generateStatus = async function (data) {
   switch (data) {
@@ -53,10 +52,11 @@ const generateStatus = async function (data) {
   }
 };
 
-const filterStatus = async function (s) {
-  const filtered = history.filter((st) => st.status === s);
-  return filtered;
-};
+// Платежи только того пользователя, который нажал кнопку
+const getHistory = (ctx, status) =>
+  prisma.user.findMany({
+    where: { userid: `${ctx.from.id}`, status },
+  });
 
 bot.action("stats", isAdminctx, async (ctx) => {
   let text = "";
@@ -248,8 +248,9 @@ bot.action(/(.*)-(.*)-(.*)/i, isAdminctx, async (ctx) => {
 });
 
 bot.action("showall", async (ctx) => {
+  const history = await getHistory(ctx);
   if (history.length) {
-    for (info of history) {
+    for (const info of history) {
       const status = await generateStatus(info.status);
       await ctx.reply(
         `ip: ${info.ip}\nСумма операции: ${info.amount}\nДата оплаты: ${info.date}\nСтатус: ${status}`
@@ -263,9 +264,9 @@ bot.action("showall", async (ctx) => {
 });
 
 bot.action("accepted", async (ctx) => {
-  const data = await filterStatus("accepted");
+  const data = await getHistory(ctx, "accepted");
   if (data.length) {
-    for (info of data) {
+    for (const info of data) {
       const status = await generateStatus(info.status);
       await ctx.reply(
         `ip: ${info.ip}\nСумма операции: ${info.amount}\nДата оплаты: ${info.date}\nСтатус: ${status}`
@@ -279,9 +280,9 @@ bot.action("accepted", async (ctx) => {
 });
 
 bot.action("denied", async (ctx) => {
-  const data = await filterStatus("denied");
+  const data = await getHistory(ctx, "denied");
   if (data.length) {
-    for (info of data) {
+    for (const info of data) {
       const status = await generateStatus(info.status);
       await ctx.reply(
         `ip: ${info.ip}\nСумма операции: ${info.amount}\nДата оплаты: ${info.date}\nСтатус: ${status}`
@@ -295,9 +296,9 @@ bot.action("denied", async (ctx) => {
 });
 
 bot.action("pending", async (ctx) => {
-  const data = await filterStatus("pending");
+  const data = await getHistory(ctx, "pending");
   if (data.length) {
-    for (info of data) {
+    for (const info of data) {
       const status = await generateStatus(info.status);
       await ctx.reply(
         `ip: ${info.ip}\nСумма операции: ${info.amount}\nДата оплаты: ${info.date}\nСтатус: ${status}`
@@ -336,11 +337,6 @@ bot.hears("Оплатить", (ctx) => {
 
 bot.hears("История пополнений", async (ctx) => {
   if (!getState()) {
-    history = await prisma.user.findMany({
-      where: {
-        userid: `${ctx.from.id}`,
-      },
-    });
     await ctx.reply(ctx.i18n.t("filterchoose"), board.history());
   }
 });
